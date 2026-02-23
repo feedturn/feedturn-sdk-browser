@@ -20,11 +20,40 @@ export interface FeedbackSDKConfig {
 }
 
 export interface BehavioralSignal {
-  type: 'click' | 'navigation' | 'error' | 'rage_click' | 'dead_click'
+  type: 'click' | 'navigation' | 'error' | 'rage_click' | 'dead_click' | 'hesitation' | 'form_abandon' | 'silent_error' | 'nav_loop' | 'erratic_scroll'
   target?: string
   value?: string
   timestamp: number
   url: string
+  metadata?: Record<string, unknown>
+}
+
+export interface BehavioralCaptureConfig {
+  /** Callback fired when an actionable signal is detected (rage_click, hesitation, form_abandon, silent_error, nav_loop, erratic_scroll) */
+  onSignalDetected?: (signal: BehavioralSignal) => void
+  /** Idle duration in ms before a hesitation signal fires. 0 = disabled. */
+  hesitationMs?: number
+  /** Inactivity duration in ms on a dirty form before form_abandon fires. 0 = disabled. */
+  formAbandonMs?: number
+  /** Enable silent error detection (unhandledrejection, window.onerror). */
+  detectSilentErrors?: boolean
+  /** Enable navigation loop detection. */
+  detectNavLoops?: boolean
+  /** Enable erratic scroll detection. */
+  detectErraticScroll?: boolean
+  /** Enable DOM session recording (requires rrweb). */
+  domRecording?: boolean
+}
+
+export interface SdkRemoteConfig {
+  theme?: { primaryColor?: string; position?: string }
+  triggers?: {
+    rage_click?: { enabled: boolean; threshold: number; windowMs: number }
+    hesitation?: { enabled: boolean; thresholdMs: number }
+    form_abandon?: { enabled: boolean; inactivityMs: number }
+  }
+  mask?: string[]
+  updatedAt?: string
 }
 
 export interface ConsoleLogEntry {

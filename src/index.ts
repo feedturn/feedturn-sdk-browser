@@ -1,4 +1,4 @@
-import type { FeedbackSDKConfig } from './types'
+import type { FeedbackSDKConfig, BehavioralSignal, SdkRemoteConfig } from './types'
 import { BehavioralCapture } from './capture'
 import { submitFeedback } from './transport'
 import { FeedbackWidget } from './widget'
@@ -17,20 +17,33 @@ const DEFAULT_CONFIG: Required<Omit<FeedbackSDKConfig, 'apiKey'>> = {
 
 export class Feedsense {
   private readonly config: Required<FeedbackSDKConfig>
-  private readonly capture: BehavioralCapture
+  private capture: BehavioralCapture | null = null
   private widget: FeedbackWidget | null = null
 
   constructor(config: FeedbackSDKConfig) {
     this.config = { ...DEFAULT_CONFIG, ...config }
+  }
+
+  async init(): Promise<this> {
+    if (typeof window === 'undefined') return this // SSR guard
+
+    // Fetch remote config to get per-project thresholds (falls back to defaults on error)
+    const remoteConfig = await this.fetchRemoteConfig()
+    const triggers = remoteConfig?.triggers
+
     this.capture = new BehavioralCapture(
       this.config.captureConsoleLogs,
       this.config.captureDomEvents,
+      {
+        onSignalDetected: (signal) => this.onBehavioralSignal(signal),
+        hesitationMs: triggers?.hesitation?.enabled !== false
+          ? (triggers?.hesitation?.thresholdMs ?? 8000)
+          : 0,
+        formAbandonMs: triggers?.form_abandon?.enabled !== false
+          ? (triggers?.form_abandon?.inactivityMs ?? 30000)
+          : 0,
+      },
     )
-  }
-
-  init() {
-    if (typeof window === 'undefined') return this // SSR guard
-
     this.capture.start()
 
     this.widget = new FeedbackWidget(
@@ -43,9 +56,30 @@ export class Feedsense {
   }
 
   destroy() {
-    this.capture.stop()
+    this.capture?.stop()
+    this.capture = null
     this.widget?.destroy()
     this.widget = null
+  }
+
+  private onBehavioralSignal(signal: BehavioralSignal) {
+    if (['rage_click', 'hesitation', 'form_abandon'].includes(signal.type)) {
+      this.widget?.openWithContext(signal.type)
+    }
+  }
+
+  private async fetchRemoteConfig(): Promise<SdkRemoteConfig | null> {
+    try {
+      const res = await fetch(`${this.config.apiUrl}/v1/feedback/config`, {
+        headers: { 'x-api-key': this.config.apiKey },
+      })
+      if (!res.ok) return null
+      const body = (await res.json()) as { data?: SdkRemoteConfig }
+      return body.data ?? null
+    } catch {
+      // Network unavailable — use defaults
+      return null
+    }
   }
 
   private async handleSubmit(
@@ -78,8 +112,8 @@ export class Feedsense {
       osName: browserInfo.os,
       viewportWidth: window.innerWidth,
       viewportHeight: window.innerHeight,
-      consoleLogs: this.capture.getConsoleLogs(),
-      domEvents: this.capture.getSignals(),
+      consoleLogs: this.capture?.getConsoleLogs() ?? [],
+      domEvents: this.capture?.getSignals() ?? [],
       screenshotDataUrl,
     })
 
@@ -112,7 +146,7 @@ if (typeof window !== 'undefined') {
   const apiKey = scriptTag?.dataset['apiKey']
   if (apiKey) {
     window.addEventListener('DOMContentLoaded', () => {
-      new Feedsense({ apiKey }).init()
+      void new Feedsense({ apiKey }).init()
     })
   }
 }

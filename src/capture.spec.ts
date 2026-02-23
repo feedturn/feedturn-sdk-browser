@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach, beforeAll, afterAll } from 'vitest'
 import { BehavioralCapture } from './capture'
+import type { BehavioralSignal } from './types'
 import { captureScreenshot } from './screenshot'
 
 // jsdom environment is set via vitest.config.ts
@@ -164,5 +165,204 @@ describe('BehavioralCapture', () => {
       expect(entry!.timestamp).toBeGreaterThanOrEqual(before)
       expect(entry!.timestamp).toBeLessThanOrEqual(after)
     })
+  })
+})
+
+describe('HesitationDetector', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('US-SDK-09: émet un signal hesitation après le délai d\'inactivité', () => {
+    const detected: BehavioralSignal[] = []
+    const capture = new BehavioralCapture(false, true, {
+      hesitationMs: 5000,
+      onSignalDetected: (s) => detected.push(s),
+    })
+    capture.start()
+
+    vi.advanceTimersByTime(5001)
+
+    expect(detected).toHaveLength(1)
+    expect(detected[0]!.type).toBe('hesitation')
+
+    capture.stop()
+  })
+
+  it('US-SDK-09: le timer est réinitialisé par un clic', () => {
+    const detected: BehavioralSignal[] = []
+    const capture = new BehavioralCapture(false, true, {
+      hesitationMs: 5000,
+      onSignalDetected: (s) => detected.push(s),
+    })
+    capture.start()
+
+    const btn = document.createElement('button')
+    document.body.appendChild(btn)
+
+    // Click at 3s — resets the timer
+    vi.advanceTimersByTime(3000)
+    btn.click()
+
+    // Advance 4s more (3+4 = 7s total, but timer reset at 3s, so only 4s elapsed since reset)
+    vi.advanceTimersByTime(4000)
+
+    // 4s < 5s threshold → no signal yet
+    expect(detected).toHaveLength(0)
+
+    // Advance 2s more — 6s since last click → fires
+    vi.advanceTimersByTime(2000)
+    expect(detected).toHaveLength(1)
+    expect(detected[0]!.type).toBe('hesitation')
+
+    document.body.removeChild(btn)
+    capture.stop()
+  })
+
+  it('US-SDK-09: ne se déclenche qu\'une seule fois par session', () => {
+    const detected: BehavioralSignal[] = []
+    const capture = new BehavioralCapture(false, true, {
+      hesitationMs: 1000,
+      onSignalDetected: (s) => detected.push(s),
+    })
+    capture.start()
+
+    vi.advanceTimersByTime(1500)
+    vi.advanceTimersByTime(1500) // would fire again if not guarded
+
+    expect(detected).toHaveLength(1)
+
+    capture.stop()
+  })
+})
+
+describe('FormAbandonDetector', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('US-SDK-06: émet form_abandon après inactivité sur formulaire dirty', () => {
+    const detected: BehavioralSignal[] = []
+    const capture = new BehavioralCapture(false, true, {
+      formAbandonMs: 10000,
+      onSignalDetected: (s) => detected.push(s),
+    })
+    capture.start()
+
+    const input = document.createElement('input')
+    document.body.appendChild(input)
+
+    // Simulate user typing → dispatch on the element so it bubbles to document
+    input.value = 'partial text'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+
+    // Wait past the inactivity threshold
+    vi.advanceTimersByTime(10001)
+
+    expect(detected).toHaveLength(1)
+    expect(detected[0]!.type).toBe('form_abandon')
+
+    document.body.removeChild(input)
+    capture.stop()
+  })
+
+  it('US-SDK-06: ne se déclenche pas si le formulaire est vierge', () => {
+    const detected: BehavioralSignal[] = []
+    const capture = new BehavioralCapture(false, true, {
+      formAbandonMs: 5000,
+      onSignalDetected: (s) => detected.push(s),
+    })
+    capture.start()
+
+    // No input event — form stays clean
+    vi.advanceTimersByTime(10000)
+
+    expect(detected).toHaveLength(0)
+
+    capture.stop()
+  })
+
+  it('US-SDK-06: ne se déclenche pas si le formulaire est soumis', () => {
+    const detected: BehavioralSignal[] = []
+    const capture = new BehavioralCapture(false, true, {
+      formAbandonMs: 5000,
+      onSignalDetected: (s) => detected.push(s),
+    })
+    capture.start()
+
+    const input = document.createElement('input')
+    document.body.appendChild(input)
+
+    // User types (dispatch on element so tagName check passes)
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+
+    vi.advanceTimersByTime(2000)
+
+    // Form submitted before timer fires
+    document.dispatchEvent(new Event('submit', { bubbles: true }))
+
+    vi.advanceTimersByTime(5000)
+
+    expect(detected).toHaveLength(0)
+
+    document.body.removeChild(input)
+    capture.stop()
+  })
+
+  it('US-SDK-06: ne se déclenche qu\'une seule fois par session', () => {
+    const detected: BehavioralSignal[] = []
+    const capture = new BehavioralCapture(false, true, {
+      formAbandonMs: 1000,
+      onSignalDetected: (s) => detected.push(s),
+    })
+    capture.start()
+
+    const input = document.createElement('input')
+    document.body.appendChild(input)
+
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    vi.advanceTimersByTime(1500)
+
+    // Another input after the signal — should not fire a second time
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    vi.advanceTimersByTime(2000)
+
+    expect(detected).toHaveLength(1)
+
+    document.body.removeChild(input)
+    capture.stop()
+  })
+})
+
+describe('Rage click → onSignalDetected callback', () => {
+  it('US-SDK-05: appelle onSignalDetected avec rage_click', () => {
+    const detected: BehavioralSignal[] = []
+    const capture = new BehavioralCapture(false, true, {
+      onSignalDetected: (s) => detected.push(s),
+    })
+    capture.start()
+
+    const btn = document.createElement('button')
+    btn.id = 'rage-btn'
+    document.body.appendChild(btn)
+
+    btn.click()
+    btn.click()
+    btn.click()
+
+    expect(detected).toHaveLength(1)
+    expect(detected[0]!.type).toBe('rage_click')
+    expect(detected[0]!.target).toBe('#rage-btn')
+
+    document.body.removeChild(btn)
+    capture.stop()
   })
 })

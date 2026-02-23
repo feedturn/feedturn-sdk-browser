@@ -83,6 +83,19 @@ export class FeedbackWidget {
     this.renderTrigger()
   }
 
+  /** Open the feedback panel pre-configured for a behavioral signal trigger. */
+  openWithContext(signalType: string) {
+    if (this.panel) return // already open
+    // All behavioral triggers pre-select 'bug' type and jump to the form directly
+    this.selectedType = 'bug'
+    if (signalType === 'form_abandon') {
+      this.description = ''
+      this.title = ''
+      this.step = 'form'
+    }
+    this.openPanel()
+  }
+
   destroy() {
     this.container?.remove()
     this.container = null
