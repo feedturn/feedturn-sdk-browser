@@ -76,7 +76,7 @@ export class FeedbackWidget {
 
   render() {
     this.container = document.createElement('div')
-    this.container.id = 'feedsense-root'
+    this.container.id = 'feedturn-root'
     document.body.appendChild(this.container)
 
     this.injectStyles()
@@ -102,12 +102,12 @@ export class FeedbackWidget {
   }
 
   private injectStyles() {
-    if (document.getElementById('feedsense-styles')) return
+    if (document.getElementById('feedturn-styles')) return
     const style = document.createElement('style')
-    style.id = 'feedsense-styles'
+    style.id = 'feedturn-styles'
     const c = this.config.primaryColor
     style.textContent = `
-      #feedsense-root { font-family: system-ui, sans-serif; }
+      #feedturn-root { font-family: system-ui, sans-serif; }
       .fs-trigger {
         position: fixed; z-index: 99998; cursor: pointer;
         background: ${c}; color: #fff;

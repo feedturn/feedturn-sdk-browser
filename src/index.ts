@@ -5,7 +5,7 @@ import { FeedbackWidget } from './widget'
 import { captureScreenshot } from './screenshot'
 
 const DEFAULT_CONFIG: Required<Omit<FeedbackSDKConfig, 'apiKey'>> = {
-  apiUrl: 'https://api.feedsense.io',
+  apiUrl: 'https://api.feedturn.io',
   position: 'bottom-right',
   primaryColor: '#6366f1',
   captureConsoleLogs: true,
@@ -15,7 +15,7 @@ const DEFAULT_CONFIG: Required<Omit<FeedbackSDKConfig, 'apiKey'>> = {
   locale: 'en',
 }
 
-export class Feedsense {
+export class Feedturn {
   private readonly config: Required<FeedbackSDKConfig>
   private capture: BehavioralCapture | null = null
   private widget: FeedbackWidget | null = null
@@ -146,7 +146,7 @@ if (typeof window !== 'undefined') {
   const apiKey = scriptTag?.dataset['apiKey']
   if (apiKey) {
     window.addEventListener('DOMContentLoaded', () => {
-      void new Feedsense({ apiKey }).init()
+      void new Feedturn({ apiKey }).init()
     })
   }
 }

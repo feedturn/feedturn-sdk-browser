@@ -18,7 +18,7 @@ function maskSensitiveFields(): () => void {
     'input[autocomplete="cc-number"]',
     'input[autocomplete="cc-csc"]',
     'input[data-private]',
-    '[data-feedsense-mask]',
+    '[data-feedturn-mask]',
   ]
 
   for (const selector of sensitiveSelectors) {

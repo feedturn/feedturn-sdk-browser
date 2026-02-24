@@ -1,7 +1,7 @@
 export interface FeedbackSDKConfig {
   /** API key for the project */
   apiKey: string
-  /** API endpoint (defaults to Feedsense production) */
+  /** API endpoint (defaults to Feedturn production) */
   apiUrl?: string
   /** Button position on the page */
   position?: 'bottom-right' | 'bottom-left' | 'top-right' | 'top-left'

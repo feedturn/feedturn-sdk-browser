@@ -1,7 +1,7 @@
 {
-  "name": "@feedsense/sdk-browser",
+  "name": "@feedturn/sdk-browser",
   "version": "0.1.0",
-  "description": "Feedsense browser SDK for collecting user feedback",
+  "description": "Feedturn browser SDK for collecting user feedback",
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
